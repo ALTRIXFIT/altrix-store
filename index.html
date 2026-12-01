@@ -195,5 +195,19 @@ document.getElementById('total').textContent='TOTAL: ₹'+items.reduce((sum,item
 function removeItem(i){items.splice(i,1);document.getElementById('count').textContent=items.length;renderCart()}
 function toggleCart(){document.getElementById('cart').classList.toggle('open')}
 </script>
+ 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://spcssomyzlhpllgjxjrr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_4l3ZX4HlQ7_eSdz0lJr5-g_ZtAz77XN";
+
+const altrixDB = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+console.log("ALTRIX database connection initialized!");
+</script>
+
 </body>
 </html>
