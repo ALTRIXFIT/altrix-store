@@ -1,0 +1,289 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALTRIX | Admin Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080808;color:#fff;font-family:Arial,sans-serif;padding:25px}
+:root{--purple:#792bff;--panel:#171717}
+.container{max-width:1100px;margin:auto}
+h1{font-size:36px;letter-spacing:3px}
+h1 span{color:var(--purple)}
+.card{background:var(--panel);padding:22px;border:1px solid #333;border-radius:12px;margin:20px 0}
+input,textarea,select{width:100%;padding:13px;margin:8px 0 16px;background:#090909;color:#fff;border:1px solid #444;border-radius:6px}
+button{padding:13px 20px;background:var(--purple);color:white;border:0;border-radius:6px;font-weight:bold;cursor:pointer;margin:5px 4px 5px 0}
+button.secondary{background:#333}
+button.danger{background:#a32222}
+label{font-size:13px;color:#ccc}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.product{background:#101010;border:1px solid #333;padding:15px;border-radius:10px}
+.product img{width:100%;height:190px;object-fit:cover;border-radius:6px}
+.small{font-size:12px;color:#aaa}
+#dashboard{display:none}
+#message{color:#b78aff;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>ALTRIX <span>ADMIN</span></h1>
+<p class="small">STORE MANAGEMENT SYSTEM</p>
+
+<div class="card" id="login">
+<h2>Administrator Login</h2>
+<label>Email</label>
+<input id="email" type="email" placeholder="Your admin email">
+<label>Password</label>
+<input id="password" type="password" placeholder="Your password">
+<button onclick="loginAdmin()">LOGIN</button>
+<p id="loginMessage"></p>
+</div>
+
+<div id="dashboard">
+<div class="card">
+<h2>Dashboard</h2>
+<p>Manage ALTRIX products and inventory.</p>
+<button class="secondary" onclick="loadProducts()">Refresh Products</button>
+<button class="danger" onclick="logoutAdmin()">Logout</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h2 id="formTitle">Add New Product</h2>
+<input type="hidden" id="productId">
+
+<label>Product name</label>
+<input id="name" placeholder="ALTRIX Graphic Oversized Tee">
+
+<label>URL slug</label>
+<input id="slug" placeholder="altrix-graphic-oversized-tee">
+
+<label>Description</label>
+<textarea id="description" rows="4" placeholder="Product description"></textarea>
+
+<div class="grid">
+<div><label>Selling price (₹)</label><input id="price" type="number" min="0"></div>
+<div><label>Compare at price (₹)</label><input id="compare" type="number" min="0"></div>
+</div>
+
+<label>Category</label>
+<select id="category">
+<option value="T-Shirts">T-Shirts</option>
+<option value="Hoodies">Hoodies</option>
+<option value="Trousers">Trousers</option>
+<option value="Joggers">Joggers</option>
+<option value="Other Apparel">Other Apparel</option>
+</select>
+
+<label>Product photograph</label>
+<input id="photo" type="file" accept="image/*">
+<p class="small">Upload a JPG, PNG or WebP product image.</p>
+
+<label>Size-wise stock</label>
+<div class="grid">
+<div><label>M</label><input id="stockM" type="number" min="0" value="0"></div>
+<div><label>L</label><input id="stockL" type="number" min="0" value="0"></div>
+<div><label>XL</label><input id="stockXL" type="number" min="0" value="0"></div>
+<div><label>XXL</label><input id="stockXXL" type="number" min="0" value="0"></div>
+</div>
+
+<label><input id="active" type="checkbox" checked style="width:auto"> Active product (visible in store)</label>
+<br><br>
+<button onclick="saveProduct()">SAVE PRODUCT</button>
+<button class="secondary" onclick="resetForm()">CLEAR FORM</button>
+</div>
+
+<div class="card">
+<h2>Product Inventory</h2>
+<div id="products" class="grid">Loading products...</div>
+</div>
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://spcssomyzlhpllgjxjrr.supabase.co";
+const SUPABASE_KEY="sb_publishable_4l3ZX4HlQ7_eSdz0lJr5-g_ZtAz77XN";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const ADMIN_UID="686f78fb-885c-4063-8e0e-8bb27a4f7e99";
+let currentProducts=[];
+
+async function checkSession(){
+ const {data:{session}}=await db.auth.getSession();
+ if(session) await showDashboard(session);
+}
+
+async function loginAdmin(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("loginMessage");
+ msg.textContent="Checking login...";
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){msg.textContent=error.message;return;}
+ if(data.user.id!==ADMIN_UID){
+  await db.auth.signOut();
+  msg.textContent="This account is not an authorized administrator.";
+  return;
+ }
+ await showDashboard(data.session);
+}
+
+async function showDashboard(session){
+ if(session.user.id!==ADMIN_UID){
+  await db.auth.signOut();
+  return;
+ }
+ document.getElementById("login").style.display="none";
+ document.getElementById("dashboard").style.display="block";
+ await loadProducts();
+}
+
+async function logoutAdmin(){
+ await db.auth.signOut();
+ location.reload();
+}
+
+async function loadProducts(){
+ const area=document.getElementById("products");
+ area.textContent="Loading...";
+ const {data,error}=await db.from("products").select("*").order("created_at",{ascending:false});
+ if(error){area.textContent=error.message;return;}
+ currentProducts=data||[];
+ area.innerHTML="";
+ if(!currentProducts.length){area.textContent="No products added yet.";return;}
+ for(const p of currentProducts){
+  const {data:variants}=await db.from("product_variants").select("*").eq("product_id",p.id);
+  const sizes=(variants||[]).map(v=>v.size+": "+v.stock).join(" | ");
+  const div=document.createElement("div");
+  div.className="product";
+  const img=document.createElement("img");
+  img.src=p.image_url||"";
+  img.alt=p.name;
+  const title=document.createElement("h3");
+  title.textContent=p.name;
+  const price=document.createElement("p");
+  price.textContent="₹"+p.price;
+  const stock=document.createElement("p");
+  stock.className="small";
+  stock.textContent=sizes||"No size stock added";
+  const status=document.createElement("p");
+  status.className="small";
+  status.textContent=p.is_active?"ACTIVE":"HIDDEN";
+  const edit=document.createElement("button");
+  edit.textContent="EDIT";
+  edit.onclick=()=>editProduct(p);
+  const del=document.createElement("button");
+  del.textContent="DELETE";
+  del.className="danger";
+  del.onclick=()=>deleteProduct(p.id);
+  div.append(img,title,price,stock,status,edit,del);
+  area.appendChild(div);
+ }
+}
+
+async function saveProduct(){
+ const msg=document.getElementById("message");
+ msg.textContent="Saving...";
+ const id=document.getElementById("productId").value;
+ const name=document.getElementById("name").value.trim();
+ const price=Number(document.getElementById("price").value);
+ const slug=document.getElementById("slug").value.trim();
+ if(!name||!slug||!Number.isFinite(price)||price<=0){
+  msg.textContent="Enter a product name, slug and valid price.";
+  return;
+ }
+ let imageUrl="";
+ const file=document.getElementById("photo").files[0];
+ if(file){
+  if(file.size>5*1024*1024){msg.textContent="Image must be under 5 MB.";return;}
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"-");
+  const path=Date.now()+"-"+safeName;
+  const {error:uploadError}=await db.storage.from("altrix-products").upload(path,file,{upsert:false});
+  if(uploadError){msg.textContent="Image upload failed: "+uploadError.message;return;}
+  imageUrl=db.storage.from("altrix-products").getPublicUrl(path).data.publicUrl;
+ }
+ const product={
+  name,slug,
+  description:document.getElementById("description").value,
+  price,
+  compare_at_price:Number(document.getElementById("compare").value)||null,
+  category:document.getElementById("category").value,
+  is_active:document.getElementById("active").checked
+ };
+ if(imageUrl)product.image_url=imageUrl;
+ let result;
+ if(id)result=await db.from("products").update(product).eq("id",id).select().single();
+ else result=await db.from("products").insert(product).select().single();
+ if(result.error){msg.textContent="Product save failed: "+result.error.message;return;}
+ const productId=result.data.id;
+ for(const size of ["M","L","XL","XXL"]){
+  const stock=Number(document.getElementById("stock"+size).value)||0;
+  const sku=productId+"-"+size;
+  const {data:existing}=await db.from("product_variants").select("id").eq("product_id",productId).eq("size",size).maybeSingle();
+  let variantResult;
+  if(existing){
+   variantResult=await db.from("product_variants").update({stock,sku}).eq("id",existing.id);
+  }else{
+   variantResult=await db.from("product_variants").insert({product_id:productId,size,sku,stock});
+  }
+  if(variantResult.error){
+   msg.textContent="Product saved, but size "+size+" failed: "+variantResult.error.message;
+   return;
+  }
+ }
+ msg.textContent="Product saved successfully!";
+ resetForm();
+ await loadProducts();
+}
+
+async function editProduct(p){
+ document.getElementById("productId").value=p.id;
+ document.getElementById("name").value=p.name||"";
+ document.getElementById("slug").value=p.slug||"";
+ document.getElementById("description").value=p.description||"";
+ document.getElementById("price").value=p.price||"";
+ document.getElementById("compare").value=p.compare_at_price||"";
+ document.getElementById("category").value=p.category||"T-Shirts";
+ document.getElementById("active").checked=p.is_active;
+ document.getElementById("formTitle").textContent="Edit Product";
+ const {data:variants}=await db.from("product_variants").select("*").eq("product_id",p.id);
+ for(const size of ["M","L","XL","XXL"]){
+  const v=(variants||[]).find(x=>x.size===size);
+  document.getElementById("stock"+size).value=v?v.stock:0;
+ }
+ document.getElementById("message").textContent="Editing "+p.name;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function deleteProduct(id){
+ if(!confirm("Delete this product and its size variants?"))return;
+ const {error:variantError}=await db.from("product_variants").delete().eq("product_id",id);
+ if(variantError){alert(variantError.message);return;}
+ const {error}=await db.from("products").delete().eq("id",id);
+ if(error){alert(error.message);return;}
+ document.getElementById("message").textContent="Product deleted.";
+ await loadProducts();
+}
+
+function resetForm(){
+ document.getElementById("productId").value="";
+ for(const field of ["name","slug","description","price","compare","photo"])document.getElementById(field).value="";
+ for(const size of ["M","L","XL","XXL"])document.getElementById("stock"+size).value=0;
+ document.getElementById("active").checked=true;
+ document.getElementById("formTitle").textContent="Add New Product";
+}
+
+db.auth.onAuthStateChange((_event,session)=>{
+ if(!session){
+  document.getElementById("dashboard").style.display="none";
+  document.getElementById("login").style.display="block";
+ }
+});
+
+checkSession();
+</script>
+</body>
+</html>
