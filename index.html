@@ -207,6 +207,23 @@ const altrixDB = supabase.createClient(
 );
 
 console.log("ALTRIX database connection initialized!");
+ 
+async function testAltrixDatabase() {
+  const { data, error } = await altrixDB
+    .from("products")
+    .select("id")
+    .limit(1);
+
+  if (error) {
+    console.error("ALTRIX DATABASE ERROR:", error.message);
+  } else {
+    console.log("ALTRIX DATABASE CONNECTED SUCCESSFULLY!");
+    console.log("Products found:", data);
+  }
+}
+
+testAltrixDatabase();
+
 </script>
 
 </body>
