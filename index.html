@@ -179,8 +179,38 @@ footer a{display:block;color:#999;font-size:11px;margin:10px 0}
 <h2>YOUR BAG</h2>
 <div id="cart-items"><p class="muted">Your bag is currently empty.</p></div>
 <div class="cart-total" id="total">TOTAL: ₹0</div>
-<p class="cart-note">This is a preview cart. Online payments, COD, customer accounts and order processing will be connected in the next development stage.</p>
+<button class="add" onclick="openCheckout()" style="width:100%;margin-top:20px">
+  PROCEED TO CHECKOUT
+</button>
 </aside>
+
+<div id="checkout" class="cart-panel" style="z-index:1001;max-height:90vh;overflow-y:auto">
+  <button class="close" onclick="closeCheckout()">×</button>
+  <h2>ALTRIX CHECKOUT</h2>
+
+  <form id="checkout-form">
+    <h3>PERSONAL DETAILS</h3>
+    <input name="full_name" placeholder="Full name *" required>
+    <input name="email" type="email" placeholder="Email address *" required>
+    <input name="phone" type="tel" placeholder="Mobile number *" pattern="[0-9]{10}" maxlength="10" required>
+
+    <h3>DELIVERY ADDRESS</h3>
+    <input name="address" placeholder="House / Flat / Building *" required>
+    <input name="street" placeholder="Street / Area *" required>
+    <input name="landmark" placeholder="Landmark (optional)">
+    <input name="city" placeholder="City *" required>
+    <input name="state" placeholder="State *" required>
+    <input name="pincode" placeholder="PIN code *" pattern="[0-9]{6}" maxlength="6" required>
+
+    <h3>PAYMENT METHOD</h3>
+    <label><input type="radio" name="payment_method" value="COD" required> Cash on Delivery</label>
+    <label><input type="radio" name="payment_method" value="ONLINE" required> Online Payment</label>
+
+    <button class="add" type="submit" style="width:100%;margin-top:20px">
+      PLACE ORDER
+    </button>
+  </form>
+</div>
 
 <script>
 let items=[];
@@ -196,6 +226,19 @@ document.getElementById('total').textContent='TOTAL: ₹'+items.reduce((sum,item
 }
 function removeItem(i){items.splice(i,1);document.getElementById('count').textContent=items.length;renderCart()}
 function toggleCart(){document.getElementById('cart').classList.toggle('open')}
+ function openCheckout() {
+  if (items.length === 0) {
+    alert("Your bag is empty!");
+    return;
+  }
+
+  document.getElementById("cart").classList.remove("open");
+  document.getElementById("checkout").classList.add("open");
+}
+
+function closeCheckout() {
+  document.getElementById("checkout").classList.remove("open");
+}
 </script>
  
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
