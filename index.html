@@ -415,10 +415,9 @@ function addSelectedProduct(productId, price) {
   const name = select.closest(".product")
     .querySelector("h3").textContent;
 
-  addToCart(name + " — Size " + size, price);
+  addToCart(productId, name, size, price);
   alert("Added to your bag!");
 }
-
 
 loadAltrixProducts();
 </script>
