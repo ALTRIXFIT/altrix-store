@@ -262,10 +262,31 @@ footer a{display:block;color:#999;font-size:11px;margin:10px 0}
 
 <script>
 let items=[];
-function addToCart(name,price){
-items.push({name,price});
-document.getElementById('count').textContent=items.length;
-renderCart();
+function addToCart(productId, name, size, price) {
+  const existingItem = items.find(
+    item => item.product_id === productId && item.size === size
+  );
+
+  if (existingItem) {
+    if (existingItem.quantity >= 20) {
+      alert("Maximum quantity reached.");
+      return;
+    }
+    existingItem.quantity++;
+  } else {
+    items.push({
+      product_id: productId,
+      name: name,
+      size: size,
+      price: Number(price),
+      quantity: 1
+    });
+  }
+
+  document.getElementById("count").textContent =
+    items.reduce((sum, item) => sum + item.quantity, 0);
+
+  renderCart();
 }
 function renderCart(){
 const list=document.getElementById('cart-items');
