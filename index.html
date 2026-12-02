@@ -339,6 +339,92 @@ function toggleCart(){document.getElementById('cart').classList.toggle('open')}
 function closeCheckout() {
   document.getElementById("checkout").classList.remove("open");
 }
+ document.getElementById("checkout-form").addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  if (items.length === 0) {
+    alert("Your bag is empty!");
+    return;
+  }
+
+  const form = event.target;
+  const formData = new FormData(form);
+
+  const paymentMethod = form.querySelector(
+    'input[name="payment_method"]:checked'
+  )?.value;
+
+  if (paymentMethod !== "COD") {
+    alert("Online payment is not available yet. Please choose Cash on Delivery.");
+    return;
+  }
+
+  const orderData = {
+    customer_name: formData.get("full_name").trim(),
+    email: formData.get("email").trim(),
+    phone: formData.get("phone").trim(),
+
+    shipping_address: {
+      address: formData.get("address").trim(),
+      street: formData.get("street").trim(),
+      landmark: formData.get("landmark").trim(),
+      city: formData.get("city").trim(),
+      state: formData.get("state").trim(),
+      pincode: formData.get("pincode").trim()
+    },
+
+    payment_method: "COD",
+
+    items: items.map(item => ({
+      product_id: item.product_id,
+      size: item.size,
+      quantity: item.quantity
+    }))
+  };
+
+  const button = form.querySelector('button[type="submit"]');
+
+  button.disabled = true;
+  button.textContent = "PLACING ORDER...";
+
+  try {
+    const { data, error } = await altrixDB.functions.invoke(
+      "create-order",
+      { body: orderData }
+    );
+
+    if (error) {
+      throw error;
+    }
+
+    if (!data || !data.success) {
+      throw new Error(data?.error || "Order could not be placed.");
+    }
+
+    alert(
+      "YOUR ALTRIX ORDER IS CONFIRMED!\n\nOrder ID: " +
+      data.order_id
+    );
+
+    items = [];
+    document.getElementById("count").textContent = "0";
+
+    renderCart();
+    form.reset();
+    closeCheckout();
+
+  } catch (error) {
+    console.error("Checkout error:", error);
+    alert(
+      error.message ||
+      "Unable to place your order. Please try again."
+    );
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "PLACE ORDER";
+  }
+});
 </script>
  
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
