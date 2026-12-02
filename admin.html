@@ -100,6 +100,14 @@ label{font-size:13px;color:#ccc}
 <h2>Product Inventory</h2>
 <div id="products" class="grid">Loading products...</div>
 </div>
+
+<div class="card">
+<h2>Customer Orders</h2>
+<p class="small">View customer details, purchased items and manage order status.</p>
+<button class="secondary" onclick="loadOrders()">REFRESH ORDERS</button>
+<div id="orders">Orders will appear here.</div>
+</div>
+
 </div>
 </div>
 
@@ -138,7 +146,8 @@ async function showDashboard(session){
  }
  document.getElementById("login").style.display="none";
  document.getElementById("dashboard").style.display="block";
- await loadProducts();
+await loadProducts();
+await loadOrders();
 }
 
 async function logoutAdmin(){
@@ -183,7 +192,82 @@ async function loadProducts(){
   area.appendChild(div);
  }
 }
+async function loadOrders() {
+  const area = document.getElementById("orders");
+  area.textContent = "Loading orders...";
 
+  const { data: orders, error } = await db
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    area.textContent = "Unable to load orders: " + error.message;
+    return;
+  }
+
+  area.innerHTML = "";
+
+  if (!orders || orders.length === 0) {
+    area.textContent = "No orders received yet.";
+    return;
+  }
+
+  for (const order of orders) {
+    const card = document.createElement("div");
+    card.className = "product";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Order #" + order.id;
+
+    const customer = document.createElement("p");
+    customer.textContent = "Customer: " + order.customer_name;
+
+    const phone = document.createElement("p");
+    phone.textContent = "Phone: " + order.phone;
+
+    const email = document.createElement("p");
+    email.textContent = "Email: " + (order.email || "Not provided");
+
+    const address = document.createElement("p");
+    address.textContent = "Address: " +
+      JSON.stringify(order.shipping_address);
+
+    const total = document.createElement("p");
+    total.textContent = "Total: ₹" + order.total;
+
+    const payment = document.createElement("p");
+    payment.textContent = "Payment: " +
+      order.payment_method + " (" + order.payment_status + ")";
+
+    const status = document.createElement("p");
+    status.textContent = "Order status: " + order.order_status;
+
+    const itemsArea = document.createElement("div");
+    itemsArea.textContent = "Loading items...";
+
+    const { data: items, error: itemsError } = await db
+      .from("order_items")
+      .select("*")
+      .eq("order_id", order.id);
+
+    if (itemsError) {
+      itemsArea.textContent = "Unable to load items.";
+    } else {
+      itemsArea.textContent = (items || []).map(item =>
+        item.product_name + " — Size " + item.size +
+        " × " + item.quantity + " (₹" + item.unit_price + " each)"
+      ).join("\n") || "No items found.";
+    }
+
+    card.append(
+      heading, customer, phone, email,
+      address, total, payment, status, itemsArea
+    );
+
+    area.appendChild(card);
+  }
+}
 async function saveProduct(){
  const msg=document.getElementById("message");
  msg.textContent="Saving...";
