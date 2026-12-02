@@ -245,7 +245,22 @@ async function loadAltrixProducts() {
     return;
   }
 
-  grid.innerHTML = products.map(product => `
+ 
+const { data: variants, error: variantError } = await altrixDB
+  .from("product_variants")
+  .select("id, product_id, size, stock")
+  .in("product_id", products.map(p => p.id));
+
+if (variantError) {
+  console.error("Size loading error:", variantError.message);
+}
+
+grid.innerHTML = products.map(product => {
+  const sizes = (variants || []).filter(
+    v => String(v.product_id) === String(product.id) && v.stock > 0
+  );
+
+  return `
     <article class="product">
       <div class="product-image">
         <img src="${product.image_url || ''}" alt="${product.name}">
@@ -255,13 +270,43 @@ async function loadAltrixProducts() {
         <h3>${product.name}</h3>
         <div class="price">₹${product.price}</div>
         <p>${product.description || ''}</p>
-        <button class="add" onclick="addToCart('${product.name.replace(/'/g, "\\'")}', ${product.price})">
-          ADD TO BAG — ₹${product.price}
+
+        <select id="size-${product.id}" class="size-select">
+          <option value="">SELECT SIZE</option>
+          ${sizes.map(v => `
+            <option value="${v.size}">
+              ${v.size} — ${v.stock} available
+            </option>
+          `).join('')}
+        </select>
+
+        <button class="add"
+          ${sizes.length === 0 ? 'disabled' : ''}
+          onclick="addSelectedProduct('${product.id}', ${Number(product.price)})">
+          ${sizes.length === 0 ? 'OUT OF STOCK' : 'ADD TO BAG — ₹' + product.price}
         </button>
       </div>
     </article>
-  `).join('');
+  `;
+}).join('');
 }
+
+function addSelectedProduct(productId, price) {
+  const select = document.getElementById("size-" + productId);
+  const size = select.value;
+
+  if (!size) {
+    alert("Please select your size first.");
+    return;
+  }
+
+  const name = select.closest(".product")
+    .querySelector("h3").textContent;
+
+  addToCart(name + " — Size " + size, price);
+  alert("Added to your bag!");
+}
+
 
 loadAltrixProducts();
 </script>
