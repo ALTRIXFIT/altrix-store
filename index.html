@@ -317,7 +317,14 @@ function renderCart() {
   document.getElementById("total").textContent =
     "TOTAL: ₹" + total;
 }
-function removeItem(i){items.splice(i,1);document.getElementById('count').textContent=items.length;renderCart()}
+function removeItem(i) {
+  items.splice(i, 1);
+
+  document.getElementById("count").textContent =
+    items.reduce((sum, item) => sum + item.quantity, 0);
+
+  renderCart();
+}
 function toggleCart(){document.getElementById('cart').classList.toggle('open')}
  function openCheckout() {
   if (items.length === 0) {
