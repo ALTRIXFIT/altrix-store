@@ -193,6 +193,7 @@ async function loadProducts(){
  }
 }
 
+
 async function loadOrders() {
   const area = document.getElementById("orders");
   area.textContent = "Loading orders...";
@@ -206,6 +207,191 @@ async function loadOrders() {
     area.textContent = "Unable to load orders: " + error.message;
     return;
   }
+
+  area.innerHTML = "";
+
+  if (!orders || orders.length === 0) {
+    area.textContent = "No orders received yet.";
+    return;
+  }
+
+  for (const order of orders) {
+    const card = document.createElement("div");
+    card.className = "product";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Order #" + order.id;
+
+    const customer = document.createElement("p");
+    customer.textContent = "Customer: " + order.customer_name;
+
+    const phone = document.createElement("p");
+    phone.textContent = "Phone: " + order.phone;
+
+    const email = document.createElement("p");
+    email.textContent = "Email: " + (order.email || "Not provided");
+
+    const address = document.createElement("p");
+    address.textContent = "Address: " +
+      JSON.stringify(order.shipping_address);
+
+    const total = document.createElement("p");
+    total.textContent = "Total: ₹" + order.total;
+
+    const payment = document.createElement("p");
+    payment.textContent = "Payment: " + order.payment_method;
+
+    const itemsArea = document.createElement("p");
+
+    const { data: items, error: itemsError } = await db
+      .from("order_items")
+      .select("*")
+      .eq("order_id", order.id);
+
+    if (itemsError) {
+      itemsArea.textContent = "Unable to load items.";
+    } else {
+      itemsArea.textContent = (items || []).map(item =>
+        item.product_name + " — Size " + item.size +
+        " × " + item.quantity + " (₹" + item.unit_price + " each)"
+      ).join("\n") || "No items found.";
+    }
+
+    const statusLabel = document.createElement("p");
+    statusLabel.textContent = "Order status:";
+
+    const statusSelect = document.createElement("select");
+
+    ["pending", "confirmed", "shipped", "delivered"]
+      .forEach(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.toUpperCase();
+        statusSelect.appendChild(option);
+      });
+
+    statusSelect.value = order.order_status || "pending";
+
+    const paymentLabel = document.createElement("p");
+    paymentLabel.textContent = "Payment status:";
+
+    const paymentSelect = document.createElement("select");
+
+    ["pending", "paid", "failed"]
+      .forEach(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.toUpperCase();
+        paymentSelect.appendChild(option);
+      });
+
+    paymentSelect.value = order.payment_status || "pending";
+
+    const message = document.createElement("p");
+
+    const saveButton = document.createElement("button");
+    saveButton.textContent = "SAVE ORDER CHANGES";
+
+    saveButton.disabled = order.order_status === "cancelled";
+
+    saveButton.onclick = async () => {
+      if (statusSelect.value === "cancelled") {
+        message.textContent =
+          "Use CANCEL ORDER & RESTORE STOCK to cancel this order.";
+        return;
+      }
+
+      saveButton.disabled = true;
+      saveButton.textContent = "SAVING...";
+
+      const { error: updateError } = await db
+        .from("orders")
+        .update({
+          order_status: statusSelect.value,
+          payment_status: paymentSelect.value
+        })
+        .eq("id", order.id);
+
+      if (updateError) {
+        message.textContent =
+          "Update failed: " + updateError.message;
+        saveButton.disabled = false;
+        saveButton.textContent = "SAVE ORDER CHANGES";
+        return;
+      }
+
+      message.textContent = "Order updated successfully!";
+      saveButton.disabled = false;
+      saveButton.textContent = "SAVE ORDER CHANGES";
+    };
+
+    const cancelButton = document.createElement("button");
+    cancelButton.textContent = "CANCEL ORDER & RESTORE STOCK";
+    cancelButton.className = "danger";
+
+    cancelButton.disabled =
+      !["pending", "confirmed"].includes(order.order_status);
+
+    if (cancelButton.disabled) {
+      cancelButton.textContent =
+        order.order_status === "cancelled"
+          ? "ORDER CANCELLED"
+          : "CANCELLATION UNAVAILABLE";
+    }
+
+    cancelButton.onclick = async () => {
+      const confirmed = window.confirm(
+        "Are you sure? This will cancel the order and restore the purchased stock."
+      );
+
+      if (!confirmed) return;
+
+      cancelButton.disabled = true;
+      cancelButton.textContent = "CANCELLING...";
+
+      const { data, error: cancelError } = await db.rpc(
+        "cancel_altrix_order",
+        { p_order_id: order.id }
+      );
+
+      if (cancelError) {
+        message.textContent =
+          "Cancellation failed: " + cancelError.message;
+        cancelButton.disabled = false;
+        cancelButton.textContent =
+          "CANCEL ORDER & RESTORE STOCK";
+        return;
+      }
+
+      message.textContent = data;
+      cancelButton.textContent = "ORDER CANCELLED";
+      statusSelect.value = "cancelled";
+      statusSelect.disabled = true;
+      saveButton.disabled = true;
+    };
+
+    card.append(
+      heading,
+      customer,
+      phone,
+      email,
+      address,
+      total,
+      payment,
+      itemsArea,
+      statusLabel,
+      statusSelect,
+      paymentLabel,
+      paymentSelect,
+      saveButton,
+      cancelButton,
+      message
+    );
+
+    area.appendChild(card);
+  }
+}
+
 
   area.innerHTML = "";
 
