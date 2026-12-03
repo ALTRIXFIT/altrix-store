@@ -192,6 +192,7 @@ async function loadProducts(){
   area.appendChild(div);
  }
 }
+
 async function loadOrders() {
   const area = document.getElementById("orders");
   area.textContent = "Loading orders...";
@@ -237,14 +238,9 @@ async function loadOrders() {
     total.textContent = "Total: ₹" + order.total;
 
     const payment = document.createElement("p");
-    payment.textContent = "Payment: " +
-      order.payment_method + " (" + order.payment_status + ")";
+    payment.textContent = "Payment: " + order.payment_method;
 
-    const status = document.createElement("p");
-    status.textContent = "Order status: " + order.order_status;
-
-    const itemsArea = document.createElement("div");
-    itemsArea.textContent = "Loading items...";
+    const itemsArea = document.createElement("p");
 
     const { data: items, error: itemsError } = await db
       .from("order_items")
@@ -260,14 +256,77 @@ async function loadOrders() {
       ).join("\n") || "No items found.";
     }
 
+    const statusLabel = document.createElement("p");
+    statusLabel.textContent = "Order status:";
+
+    const statusSelect = document.createElement("select");
+
+    ["pending", "confirmed", "shipped", "delivered", "cancelled"]
+      .forEach(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.toUpperCase();
+        statusSelect.appendChild(option);
+      });
+
+    statusSelect.value = order.order_status || "pending";
+
+    const paymentLabel = document.createElement("p");
+    paymentLabel.textContent = "Payment status:";
+
+    const paymentSelect = document.createElement("select");
+
+    ["pending", "paid", "failed"]
+      .forEach(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.toUpperCase();
+        paymentSelect.appendChild(option);
+      });
+
+    paymentSelect.value = order.payment_status || "pending";
+
+    const saveButton = document.createElement("button");
+    saveButton.textContent = "SAVE ORDER CHANGES";
+
+    const message = document.createElement("p");
+
+    saveButton.onclick = async () => {
+      saveButton.disabled = true;
+      saveButton.textContent = "SAVING...";
+
+      const { error: updateError } = await db
+        .from("orders")
+        .update({
+          order_status: statusSelect.value,
+          payment_status: paymentSelect.value
+        })
+        .eq("id", order.id);
+
+      if (updateError) {
+        message.textContent = "Update failed: " + updateError.message;
+        saveButton.disabled = false;
+        saveButton.textContent = "SAVE ORDER CHANGES";
+        return;
+      }
+
+      message.textContent = "Order updated successfully!";
+      saveButton.disabled = false;
+      saveButton.textContent = "SAVE ORDER CHANGES";
+    };
+
     card.append(
-      heading, customer, phone, email,
-      address, total, payment, status, itemsArea
+      heading, customer, phone, email, address,
+      total, payment, itemsArea,
+      statusLabel, statusSelect,
+      paymentLabel, paymentSelect,
+      saveButton, message
     );
 
     area.appendChild(card);
   }
 }
+
 async function saveProduct(){
  const msg=document.getElementById("message");
  msg.textContent="Saving...";
